@@ -1,0 +1,34 @@
+- one scanner can see beacons up to 1000 units away
+- each scanner has a list of beacons it sees relative to its position
+- each scanner has it's own orientation: each one of the 6 faces can be placed down in 4 90 degrees rotations which gives us 6 * 4 = 24 permutations
+
+possible solution:
+
+For each scanner, compute 24 lists of points (applying cube permutations)
+
+use scanner 0 position as the frame of reference
+
+Find at least 12 overlapping beacons between scanner 0 and scanner n
+
+repeat for each scanner
+
+The number of Unique beacons is then found by iterating over all unique points (In scanner 0 frame of reference)
+
+
+
+
+
+-----------------------
+
+https://www.euclideanspace.com/maths/algebra/matrix/transforms/examples/index.htm
+
+Matrix multiplication:
+
+let p: Point;
+let m: Matrix3;
+
+p * m:
+
+p.x = p.x * m[0][0] + p.y * m[1][0] + p.z * m[2][0];
+p.y = p.x * m[0][1] + p.y * m[1][1] + p.z * m[2][1];
+p.z = p.x * m[0][2] + p.y * m[1][2] + p.z * m[2][2];

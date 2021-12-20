@@ -1,0 +1,16 @@
+[package]
+name = "d15"
+version = "0.1.0"
+edition = "2018"
+
+[[bin]]
+name = "ex01"
+path = "src/ex01.rs"
+
+[[bin]]
+name = "ex02"
+path = "src/ex02.rs"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
