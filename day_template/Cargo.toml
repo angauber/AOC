@@ -1,5 +1,5 @@
 [package]
-name = "AOC year/day"
+name = "aoc-yyyy-day-dd"
 version = "0.1.0"
 edition = "2021"
 
