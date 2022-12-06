@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, str::Lines};
 use itertools::Itertools;
 
 fn stack_number(index: usize) -> u8 {
@@ -8,7 +8,7 @@ fn stack_number(index: usize) -> u8 {
 fn parse_line(line: &str) -> Vec<(u8, char)> {
     line
         .char_indices()
-        .filter(|(index, character)| character.is_alphabetic())
+        .filter(|(_index, character)| character.is_alphabetic())
         .map(|(index, character)| (stack_number(index), character))
         .collect()
 }
@@ -23,12 +23,10 @@ fn parse_instruction(line: &str) -> (u8, u8, u8) {
         .unwrap()
 }
 
-fn part_one(file: &str) -> String {
+fn parse_input(file: &str) -> (HashMap<u8, Vec<char>>, Lines) {
     let (crates, instructions) = file.split_once("\n\n").unwrap();
 
-    println!("{}", crates);
-
-    let mut stacks: HashMap<u8, Vec<char>> = crates
+    let stacks: HashMap<u8, Vec<char>> = crates
         .lines()
         .map(parse_line)
         .filter(|characters| characters.len() > 0)
@@ -41,10 +39,13 @@ fn part_one(file: &str) -> String {
             stacks
         }).into();
 
-    println!("{:?}", stacks);
-    println!("{}", instructions);
+    (stacks, instructions.lines())
+}
 
-    for instruction in instructions.lines() {
+fn part_one(file: &str) -> String {
+    let (mut stacks, instructions) = parse_input(file);
+
+    for instruction in instructions {
         let (count, from, to) = parse_instruction(instruction);
 
         for _ in 0..count {
@@ -61,8 +62,28 @@ fn part_one(file: &str) -> String {
         .fold(String::new(), |mut acc, (_, stack)| { acc.push(*stack.last().unwrap()); acc })
 }
 
-fn part_two(file: &str) -> usize {
-    0
+fn part_two(file: &str) -> String {
+    let (mut stacks, instructions) = parse_input(file);
+
+    for instruction in instructions {
+        let (count, from, to) = parse_instruction(instruction);
+
+        let from_stack = stacks.get_mut(&from).unwrap();
+        let from_index = from_stack.len() - count as usize;
+
+        let stack: Vec<char> = from_stack.drain(from_index..).collect();
+
+        for letter in stack {
+            stacks.get_mut(&to).unwrap().push(letter);
+        }
+    }
+
+    stacks
+        .iter()
+        .sorted()
+        .filter(|(_, stack)| stack.len() > 0)
+        .fold(String::new(), |mut acc, (_, stack)| { acc.push(*stack.last().unwrap()); acc })
+
 }
 
 fn main() {
@@ -85,6 +106,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let input = include_str!("../resources/example");
-        assert_eq!(part_two(&input), 0);
+        assert_eq!(part_two(&input), "MCD");
     }
 }
