@@ -20,12 +20,12 @@ mod tests {
     #[test]
     fn test_part_one() {
         let input = include_str!("../resources/example");
-        assert_eq!(part_one(&input), 0);
+        assert_eq!(part_one(input), 0);
     }
 
     #[test]
     fn test_part_two() {
         let input = include_str!("../resources/example");
-        assert_eq!(part_two(&input), 0);
+        assert_eq!(part_two(input), 0);
     }
 }
