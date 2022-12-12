@@ -1,4 +1,4 @@
-use std::collections::{HashSet, HashMap};
+use std::collections::HashMap;
 
 type HeightMap = Vec<Vec<usize>>;
 type Position = (usize, usize);
@@ -7,26 +7,42 @@ fn get_height(c: char) -> usize {
     match c {
         'S' => get_height('a'),
         'E' => get_height('z'),
-        letter => ('a'..='z').enumerate().find_map(|(index, character)| (character == letter).then_some(index)).unwrap(),
+        letter => ('a'..='z')
+            .enumerate()
+            .find_map(|(index, character)| (character == letter).then_some(index))
+            .unwrap(),
     }
 }
 
 fn parse_height_map(file: &str) -> HeightMap {
-    file.lines().map(|line| line.chars().map(get_height).collect()).collect()
+    file.lines()
+        .map(|line| line.chars().map(get_height).collect())
+        .collect()
 }
 
 fn parse_position(file: &str, character: char) -> Position {
-    file.lines().enumerate().find_map(|(row, line)| line.chars().enumerate().find_map(|(col, other_character)| (other_character == character).then_some((row, col)))).unwrap()
+    file.lines()
+        .enumerate()
+        .find_map(|(row, line)| {
+            line.chars().enumerate().find_map(|(col, other_character)| {
+                (other_character == character).then_some((row, col))
+            })
+        })
+        .unwrap()
 }
 
-fn reachable_neighbour(map: &HeightMap, current_height: usize, neighbour: (isize, isize)) -> Option<Position> {
+fn reachable_neighbour(
+    map: &HeightMap,
+    current_height: usize,
+    neighbour: (isize, isize),
+) -> Option<Position> {
     let neighbour_row: Option<usize> = neighbour.0.try_into().ok();
     let neighbour_col: Option<usize> = neighbour.1.try_into().ok();
 
     match (neighbour_row, neighbour_col) {
         (Some(row), Some(col)) => match map.get(row) {
             Some(line) => match line.get(col) {
-                Some(height) if current_height >= (height - 1) => Some((row, col)),
+                Some(height) if *height == 0 || current_height >= *height - 1 => Some((row, col)),
                 _ => None,
             },
             None => None,
@@ -38,36 +54,47 @@ fn reachable_neighbour(map: &HeightMap, current_height: usize, neighbour: (isize
 fn reachable_neighbours(map: &HeightMap, (row, col): Position) -> Vec<Position> {
     let current_height = map[row][col];
 
-    let shifts = [
-        (-1, 0),
-        (1, 0),
-        (0, -1),
-        (0, 1),
-    ];
+    let shifts = [(-1, 0), (1, 0), (0, -1), (0, 1)];
 
     shifts
         .iter()
-        .filter_map(|(row_shift, col_shift)| reachable_neighbour(map, current_height, (row as isize + row_shift, col as isize + col_shift)))
+        .filter_map(|(row_shift, col_shift)| {
+            reachable_neighbour(
+                map,
+                current_height,
+                (row as isize + row_shift, col as isize + col_shift),
+            )
+        })
         .collect()
 }
 
-fn part_one(file: &str) -> usize {
+fn part_one(file: &str) -> Option<usize> {
     let height_map = parse_height_map(file);
     let start = parse_position(file, 'S');
     let end = parse_position(file, 'E');
 
-    let mut unvisited: HashSet<Position> = HashSet::new();
-    let mut distance: HashMap<Position, usize> = HashMap::new();
+    let mut to_visit: Vec<(Position, usize)> = Vec::new();
+    let mut distances: HashMap<Position, usize> = HashMap::new();
 
-    for (row, lines) in height_map.iter().enumerate() {
-        for (col, _) in lines.iter().enumerate() {
-            unvisited.insert((row, col));
+    to_visit.push((start, 0));
+    distances.insert(start, 0);
+
+    while let Some((node, node_distance)) = to_visit.pop() {
+        for neighbour in reachable_neighbours(&height_map, node) {
+            let new_distance = node_distance + 1;
+
+            let is_shorter = distances
+                .get(&neighbour)
+                .map_or(true, |&current| new_distance < current);
+
+            if is_shorter {
+                distances.insert(neighbour, new_distance);
+                to_visit.push((neighbour, new_distance));
+            }
         }
     }
 
-   distance.insert(start, 0);
-
-    0
+    distances.get(&end).copied()
 }
 
 fn part_two(file: &str) -> usize {
@@ -77,8 +104,8 @@ fn part_two(file: &str) -> usize {
 fn main() {
     let input = include_str!("../resources/input");
 
-    println!("Part one answer: {:?}", part_one(&input));
-    println!("Part two answer: {:?}", part_two(&input));
+    println!("Part one answer: {:?}", part_one(input));
+    println!("Part two answer: {:?}", part_two(input));
 }
 
 #[cfg(test)]
@@ -88,7 +115,7 @@ mod tests {
     #[test]
     fn test_part_one() {
         let input = include_str!("../resources/example");
-        assert_eq!(part_one(&input), 0);
+        assert_eq!(part_one(&input), Some(31));
     }
 
     #[test]
