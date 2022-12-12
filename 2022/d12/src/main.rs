@@ -20,15 +20,15 @@ fn parse_height_map(file: &str) -> HeightMap {
         .collect()
 }
 
-fn parse_position(file: &str, character: char) -> Position {
+fn parse_positions(file: &str, character: char) -> Vec<Position> {
     file.lines()
         .enumerate()
-        .find_map(|(row, line)| {
+        .filter_map(|(row, line)| {
             line.chars().enumerate().find_map(|(col, other_character)| {
                 (other_character == character).then_some((row, col))
             })
         })
-        .unwrap()
+        .collect()
 }
 
 fn reachable_neighbour(
@@ -68,11 +68,7 @@ fn reachable_neighbours(map: &HeightMap, (row, col): Position) -> Vec<Position> 
         .collect()
 }
 
-fn part_one(file: &str) -> Option<usize> {
-    let height_map = parse_height_map(file);
-    let start = parse_position(file, 'S');
-    let end = parse_position(file, 'E');
-
+fn shortest_path_len(height_map: &HeightMap, start: Position, end: Position) -> Option<usize> {
     let mut to_visit: Vec<(Position, usize)> = Vec::new();
     let mut distances: HashMap<Position, usize> = HashMap::new();
 
@@ -80,12 +76,12 @@ fn part_one(file: &str) -> Option<usize> {
     distances.insert(start, 0);
 
     while let Some((node, node_distance)) = to_visit.pop() {
-        for neighbour in reachable_neighbours(&height_map, node) {
+        for neighbour in reachable_neighbours(height_map, node) {
             let new_distance = node_distance + 1;
 
             let is_shorter = distances
                 .get(&neighbour)
-                .map_or(true, |&current| new_distance < current);
+                .map_or(true, |&old| new_distance < old);
 
             if is_shorter {
                 distances.insert(neighbour, new_distance);
@@ -97,8 +93,26 @@ fn part_one(file: &str) -> Option<usize> {
     distances.get(&end).copied()
 }
 
+fn part_one(file: &str) -> usize {
+    let height_map = parse_height_map(file);
+    let start = parse_positions(file, 'S')[0];
+    let end = parse_positions(file, 'E')[0];
+
+    shortest_path_len(&height_map, start, end).unwrap()
+}
+
 fn part_two(file: &str) -> usize {
-    0
+    let height_map = parse_height_map(file);
+    let end = parse_positions(file, 'E')[0];
+    let mut starts = parse_positions(file, 'a');
+
+    starts.push(parse_positions(file, 'S')[0]);
+
+    starts
+        .into_iter()
+        .map(|start| shortest_path_len(&height_map, start, end).unwrap())
+        .min()
+        .unwrap()
 }
 
 fn main() {
@@ -115,12 +129,12 @@ mod tests {
     #[test]
     fn test_part_one() {
         let input = include_str!("../resources/example");
-        assert_eq!(part_one(&input), Some(31));
+        assert_eq!(part_one(&input), 31);
     }
 
     #[test]
     fn test_part_two() {
         let input = include_str!("../resources/example");
-        assert_eq!(part_two(&input), 0);
+        assert_eq!(part_two(&input), 29);
     }
 }
