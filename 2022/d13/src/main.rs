@@ -12,7 +12,7 @@ struct Pair {
 
 fn parse_packet(packet: &str) -> Vec<Value> {
     let mut values = vec![];
-    let mut chars = packet[1..(packet.len() - 1)].chars().filter(|&c| c != ',');
+    let mut chars = packet.chars().filter(|&c| c != ',');
 
     let mut current = chars.next();
 
@@ -22,6 +22,12 @@ fn parse_packet(packet: &str) -> Vec<Value> {
     }
 
     // start of list
+    // could be more after that so we might want to append with parse packet...
+
+    if let Some(c) = current { // start of list
+        println!("we have got some ! current: {} rest: {}", c, chars.collect::<String>());
+        // we should push a Value::List with the content of parse_packet recursive call
+    }
 
     values
 }
@@ -30,8 +36,8 @@ fn parse_pair(pair: &str) -> Pair {
     let (first, second) = pair.split_once('\n').unwrap();
 
     Pair {
-        left: parse_packet(first),
-        right: parse_packet(second),
+        left: parse_packet(&first[1..first.len() - 1]),
+        right: parse_packet(&second[1..second.len() - 1]),
     }
 }
 
