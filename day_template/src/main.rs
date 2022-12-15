@@ -9,8 +9,8 @@ fn part_two(file: &str) -> usize {
 fn main() {
     let input = include_str!("../resources/input");
 
-    println!("Part one answer: {:?}", part_one(&input));
-    println!("Part two answer: {:?}", part_two(&input));
+    println!("Part one answer: {:?}", part_one(input));
+    println!("Part two answer: {:?}", part_two(input));
 }
 
 #[cfg(test)]
