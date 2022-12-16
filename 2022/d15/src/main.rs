@@ -1,4 +1,4 @@
-use std::cmp::max;
+use std::{cmp::max, ops::RangeInclusive};
 
 // sensor is the center of a taxicab cirle, beacon is the relative position to the center of that
 // cirle and is on it's edge
@@ -27,22 +27,29 @@ impl Sensor {
         Sensor { center, length }
     }
 
-    fn row_is_reachable(&self, row: isize) -> bool {
-        let center_row = self.center.1;
+    fn reachable_cols_on_row(&self, row: isize) -> Option<RangeInclusive<isize>> {
+        let Position(center_row, center_col) = self.center;
 
-        let sensor_row_range = (center_row - self.length as isize)..=(center_row + self.length as isize);
+        let sensor_rows = (center_row - self.length as isize)..=(center_row + self.length as isize);
 
-        sensor_row_range.contains(&row)
+        if !sensor_rows.contains(&row) {
+            return None;
+        }
+
+       let center_delta = (center_row - row).abs();
+
+       let range_half_length = self.length - center_delta as usize;
+
+       let range_start = center_col - range_half_length as isize;
+       let range_end = center_col + range_half_length as isize;
+
+
+       println!("sensor: {:?}, range: {}..={}", self, range_start, range_end);
+
+       Some(range_start..=range_end)
     }
-
-    /*
-    fn reachable_positions_on_row() -> Vec<Position> {
-        // we need to generate all reacahble positions for that row
-    }
-    */
 }
 
-// x=n, y=m
 fn parse_position(position: &str) -> Position {
     let (left, right) = position.split_once(", ").unwrap();
 
@@ -52,7 +59,6 @@ fn parse_position(position: &str) -> Position {
     )
 }
 
-// Sensor at x=20, y=1: closest beacon is at x=15, y=3
 fn parse_sensor(line: &str) -> Sensor {
     let (sensor, beacon) = line.split_once(':').unwrap();
 
@@ -63,10 +69,15 @@ fn parse_sensor(line: &str) -> Sensor {
 }
 
 fn part_one(file: &str) -> usize {
-    file.lines().map(parse_sensor).filter(|sensor| sensor.row_is_reachable(10)).inspect(|sensor| println!("sensor {:?} can reach row {}", sensor, 10)).count();
+    let ranges: Vec<RangeInclusive<isize>> = file
+        .lines()
+        .map(parse_sensor)
+        .filter_map(|sensor| sensor.reachable_cols_on_row(10))
+        .collect();
 
-    // filter on sensors that can reach an certain row (y)
-    // for each of those get the positions the sensor can reach on this row
+    ranges.sort();
+
+    println!("ranges: {:#?}", ranges);
 
     0
 }
