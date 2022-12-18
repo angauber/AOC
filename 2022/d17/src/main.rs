@@ -1,6 +1,12 @@
 #![feature(let_chains)]
 
-use std::{cmp::max, collections::HashSet, iter::Cycle, slice::Iter};
+use std::{
+    cmp::max,
+    collections::{HashMap, HashSet},
+    iter::Cycle,
+    iter::Enumerate,
+    slice::Iter,
+};
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
 
@@ -97,16 +103,17 @@ impl Rock {
 }
 
 struct Chamber<'i> {
-    jets: Cycle<Iter<'i, Jet>>,
-    shapes: Cycle<ShapeIter>,
+    jets: Cycle<Enumerate<Iter<'i, Jet>>>,
+    shapes: Cycle<Enumerate<ShapeIter>>,
     fixed_rocks: HashSet<Position>,
     current_height: usize,
     shape_count: usize,
+    history: HashMap<(usize, usize), (usize, usize)>,
 }
 
 impl Chamber<'_> {
-    fn fall_down(&mut self) {
-        let shape = self.shapes.next().unwrap();
+    fn fall_down(&mut self) -> Option<(usize, usize)> {
+        let (shape_index, shape) = self.shapes.next().unwrap();
 
         let mut rock = Rock {
             shape: shape.clone(),
@@ -114,7 +121,7 @@ impl Chamber<'_> {
         };
 
         loop {
-            let jet = self.jets.next().unwrap();
+            let (jet_index, jet) = self.jets.next().unwrap();
 
             // apply jet gaz if possible
             if let Some(shifted_rock) = self.shift(&rock, jet.get_shift()) {
@@ -126,7 +133,20 @@ impl Chamber<'_> {
                 rock = shifted_rock;
             } else {
                 self.fix(rock);
-                break;
+
+                let cycle_match = self.history.get(&(shape_index, jet_index)).copied();
+
+                self.history.insert(
+                    (shape_index, jet_index),
+                    (self.shape_count, self.current_height),
+                );
+
+                return cycle_match.map(|(cycle_count, cycle_height)| {
+                    (
+                        self.shape_count - cycle_count,
+                        self.current_height - cycle_height,
+                    )
+                });
             }
         }
     }
@@ -167,22 +187,52 @@ fn part_one(file: &str) -> usize {
     let jets = parse_jets(file);
 
     let mut game = Chamber {
-        jets: jets.iter().cycle(),
-        shapes: Shape::iter().cycle(),
+        jets: jets.iter().enumerate().cycle(),
+        shapes: Shape::iter().enumerate().cycle(),
         fixed_rocks: HashSet::new(),
         current_height: 0,
         shape_count: 0,
+        history: HashMap::new(),
     };
 
-    for _ in 0..2022 {
+    for _i in 0..2022 {
         game.fall_down();
     }
 
     game.current_height
 }
 
-fn part_two(_file: &str) -> usize {
-    0
+fn part_two(file: &str) -> usize {
+    let jets = parse_jets(file);
+
+    let mut game = Chamber {
+        jets: jets.iter().enumerate().cycle(),
+        shapes: Shape::iter().enumerate().cycle(),
+        fixed_rocks: HashSet::new(),
+        current_height: 0,
+        shape_count: 0,
+        history: HashMap::new(),
+    };
+
+    let iterations = 1000000000000;
+
+    for i in 0..iterations {
+        let cycle = game.fall_down();
+
+        if let Some((cycle_count, cycle_height)) = cycle && i % cycle_count == 0 {
+            let cycles_done = i / cycle_count;
+            let cycles_left = (iterations / cycle_count) - cycles_done;
+            let iterations_left = (iterations % cycle_count) - 1;
+
+            for _ in 0..iterations_left {
+                game.fall_down();
+            }
+
+            return game.current_height + cycles_left * cycle_height;
+        }
+    }
+
+    game.current_height
 }
 
 fn main() {
