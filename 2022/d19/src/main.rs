@@ -1,3 +1,6 @@
+use strum::IntoEnumIterator;
+use strum_macros::EnumIter;
+
 #[derive(Clone, Debug)]
 struct Blueprint {
     ore_robot: usize,
@@ -6,6 +9,7 @@ struct Blueprint {
     geode_robot: (usize, usize),//ore, obsidian
 }
 
+#[derive(EnumIter)]
 enum Resource {
     Ore,
     Clay,
@@ -45,7 +49,7 @@ impl GeodeOpener {
 
     fn maximum_openable_geodes(&mut self) -> usize {
         if self.minutes_left == 0 {
-            self.geode_count;
+            return self.geode_count;
         }
 
         self.ore_count += self.ore_robots;
@@ -53,18 +57,29 @@ impl GeodeOpener {
         self.obsidian_count += self.obsidian_robots;
         self.geode_count += self.geode_robots;
 
-        let possible_actions = vec![];
-
-        possible_actions.iter();
+        self.next_rounds().into_iter().map(|mut round| round.maximum_openable_geodes()).max().unwrap()
     }
 
-    fn can_build_robot(&self, robot_type: Resource) -> bool {
-        match robot_type {
-            Resource::Ore => self.ore_count >= self.blueprint.ore_robot,
-            Resource::Clay => self.clay_count >= self.blueprint.clay_robot,
-            Resource::Obsidian => self.ore_count >= self.blueprint.obsidian_robot.0 && self.clay_count >= self.blueprint.obsidian_robot.1,
-            Resource::Geode => self.geode_count >= self.blueprint.geode_robot,
+    fn next_rounds(&self) -> Vec<Self> {
+        let mut next_rounds = vec![];
+
+        let mut next_round = self.clone();
+
+        next_round.minutes_left -= 1;
+
+        // not building any robot
+        next_rounds.push(next_round.clone());
+
+        // building each possible robot
+        for next_round_robot in Resource::iter().filter_map(|robot_to_build| next_round.clone().build_robot(robot_to_build)) {
+            next_rounds.push(next_round_robot);
         }
+        
+        next_rounds
+    }
+
+    fn build_robot(&mut self, robot: Resource) -> Option<Self> {
+        None
     }
 }
 
@@ -84,11 +99,7 @@ fn part_one(file: &str) -> usize {
 
     println!("bps: {:?}", blueprints);
 
-    let geode_opener = GeodeOpener::new(blueprints[0]);
-
-    geode_opener.
-
-    0    
+    blueprints.into_iter().map(|blueprint| GeodeOpener::new(blueprint).maximum_openable_geodes()).max().unwrap()
 }
 
 fn part_two(file: &str) -> usize {
