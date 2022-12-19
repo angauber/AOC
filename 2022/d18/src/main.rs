@@ -1,6 +1,7 @@
-use std::collections::HashSet;
+use std::thread;
+use std::{collections::HashSet, ops::RangeInclusive};
 
-#[derive(Debug, PartialEq, Eq, Hash)]
+#[derive(Debug, PartialEq, Eq, Hash, Clone)]
 struct Point(isize, isize, isize);
 
 impl Point {
@@ -42,8 +43,55 @@ fn part_one(file: &str) -> usize {
         .sum()
 }
 
+fn flood_fill(
+    current: Point,
+    lava: &HashSet<Point>,
+    flooded: &mut HashSet<Point>,
+    dx: &RangeInclusive<isize>,
+    dy: &RangeInclusive<isize>,
+    dz: &RangeInclusive<isize>,
+) -> usize {
+    // OOB or already flooded
+    if !dx.contains(&current.0)
+        || !dy.contains(&current.1)
+        || !dz.contains(&current.2)
+        || flooded.contains(&current)
+    {
+        return 0;
+    }
+
+    flooded.insert(current.clone());
+
+    current
+        .neighbours()
+        .into_iter()
+        .map(|neighbour| match lava.contains(&neighbour) {
+            true => 1,
+            false => flood_fill(neighbour, lava, flooded, dx, dy, dz),
+        })
+        .sum()
+}
+
 fn part_two(file: &str) -> usize {
-    0
+    let points: Vec<Point> = file.lines().map(parse_point).collect();
+    let lava: HashSet<Point> = file.lines().map(parse_point).collect();
+    let mut flooded: HashSet<Point> = HashSet::new();
+
+    let dx = points.iter().map(|p| p.0).min().unwrap() - 2
+        ..=points.iter().map(|p| p.0).max().unwrap() + 2;
+    let dy = points.iter().map(|p| p.1).min().unwrap() - 2
+        ..=points.iter().map(|p| p.1).max().unwrap() + 2;
+    let dz = points.iter().map(|p| p.2).min().unwrap() - 2
+        ..=points.iter().map(|p| p.2).max().unwrap() + 2;
+
+    let start = Point(*dx.start(), *dy.start(), *dz.start());
+
+    thread::Builder::new()
+        .stack_size(900_000 * 0xFF)
+        .spawn(move || flood_fill(start, &lava, &mut flooded, &dx, &dy, &dz))
+        .unwrap()
+        .join()
+        .unwrap()
 }
 
 fn main() {
@@ -66,6 +114,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let input = include_str!("../resources/example");
-        assert_eq!(part_two(input), 0);
+        assert_eq!(part_two(input), 58);
     }
 }
