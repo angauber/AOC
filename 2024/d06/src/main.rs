@@ -1,13 +1,14 @@
 use std::collections::HashSet;
 
-type Position = (isize, isize);
-type Walls = HashSet<Position>;
+type Vec2 = (isize, isize);
+type Walls = HashSet<Vec2>;
+type BreadCrumbs = HashSet<Vec2>;
 
-fn sum_positions(left: Position, right: Position) -> Position {
+fn sum_positions(left: Vec2, right: Vec2) -> Vec2 {
     ((left.0 + right.0), (left.1 + right.1))
 }
 
-fn parse_puzzle(puzzle: &str) -> (Walls, Position, Position) {
+fn parse_puzzle(puzzle: &str) -> (Walls, Vec2, Vec2) {
     let mut guard = None;
     let mut walls: Walls = HashSet::new();
     let rows = puzzle.lines().count();
@@ -29,23 +30,38 @@ fn parse_puzzle(puzzle: &str) -> (Walls, Position, Position) {
         }
     }
 
-    (walls, bounds, guard.expect("puzzle is expected to have a guard"))
+    (
+        walls,
+        bounds,
+        guard.expect("puzzle is expected to have a guard"),
+    )
 }
 
-fn part_one(file: &str) -> usize {
-    let (walls, bounds, mut guard) = parse_puzzle(file);
-    let mut guard_direction = (-1, 0);
+fn traverse(
+    walls: &Walls,
+    bounds: Vec2,
+    from: Vec2,
+    obstacle: Option<Vec2>,
+) -> Option<BreadCrumbs> {
     let mut breadcrumbs = HashSet::new();
+    let mut direction = (-1, 0);
+    let mut guard = from;
 
     loop {
+        // The guard escaped
         if guard.0 < 0 || guard.1 < 0 || guard.0 >= bounds.0 || guard.1 >= bounds.1 {
             break;
         }
-        
-        let next_position = sum_positions(guard, guard_direction);
 
-        if walls.contains(&next_position) {
-            guard_direction = match guard_direction {
+        // The guard is stuck
+        if breadcrumbs.contains(&(guard, direction)) {
+            return None;
+        }
+
+        let next_position = sum_positions(guard, direction);
+
+        if walls.contains(&next_position) || Some(next_position) == obstacle {
+            direction = match direction {
                 (-1, 0) => (0, 1),
                 (0, 1) => (1, 0),
                 (1, 0) => (0, -1),
@@ -55,15 +71,29 @@ fn part_one(file: &str) -> usize {
             continue;
         }
 
-        breadcrumbs.insert(guard);
+        breadcrumbs.insert((guard, direction));
         guard = next_position;
     }
 
-    breadcrumbs.len()
+    Some(breadcrumbs.iter().map(|(position, _)| *position).collect())
+}
+
+fn part_one(file: &str) -> usize {
+    let (walls, bounds, from) = parse_puzzle(file);
+
+    traverse(&walls, bounds, from, None).unwrap().len()
 }
 
 fn part_two(file: &str) -> usize {
-    0
+    let (walls, bounds, from) = parse_puzzle(file);
+
+    let breadcrumbs = traverse(&walls, bounds, from, None).unwrap();
+
+    breadcrumbs
+        .iter()
+        .filter(|position| **position != from)
+        .filter(|position| traverse(&walls, bounds, from, Some(**position)).is_none())
+        .count()
 }
 
 fn main() {
@@ -86,6 +116,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let input = include_str!("../resources/example");
-        assert_eq!(part_two(input), 0);
+        assert_eq!(part_two(input), 6);
     }
 }
