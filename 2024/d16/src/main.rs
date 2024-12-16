@@ -1,12 +1,11 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
-use std::collections::HashMap;
 use std::collections::HashSet;
 
 type Vec2 = (isize, isize);
 type Set = HashSet<Vec2>;
 
-#[derive(Copy, Clone, Eq, PartialEq, Hash)]
+#[derive(Eq, PartialEq, Hash, Clone)]
 enum Orientation {
     North,
     East,
@@ -43,11 +42,12 @@ impl Orientation {
     }
 }
 
-#[derive(Copy, Clone, Eq, PartialEq)]
+#[derive(Eq, PartialEq, Clone)]
 struct Reindeer {
     cost: usize,
     position: Vec2,
     orientation: Orientation,
+    breadcrumbs: Set,
 }
 
 impl Ord for Reindeer {
@@ -67,10 +67,16 @@ impl PartialOrd for Reindeer {
 
 impl Reindeer {
     pub fn forward(&self) -> Reindeer {
+        let position = add(self.position, self.orientation.vec2());
+        let mut breadcrumbs = self.breadcrumbs.clone();
+
+        breadcrumbs.insert(position);
+
         Reindeer {
             cost: self.cost + 1,
-            position: add(self.position, self.orientation.vec2()),
-            orientation: self.orientation,
+            position,
+            orientation: self.orientation.clone(),
+            breadcrumbs,
         }
     }
 
@@ -79,6 +85,7 @@ impl Reindeer {
             cost: self.cost + 1000,
             position: self.position,
             orientation: self.orientation.clockwise(),
+            breadcrumbs: self.breadcrumbs.clone(),
         }
     }
 
@@ -87,11 +94,12 @@ impl Reindeer {
             cost: self.cost + 1000,
             position: self.position,
             orientation: self.orientation.counter_clockwise(),
+            breadcrumbs: self.breadcrumbs.clone(),
         }
     }
 
     pub fn key(&self) -> (Vec2, Orientation) {
-        (self.position, self.orientation)
+        (self.position, self.orientation.clone())
     }
 }
 
@@ -139,7 +147,12 @@ fn reindeer_neighbours(reindeer: &Reindeer, walls: &Set) -> Vec<Reindeer> {
     vec![forward, clockwise, counter_clockwise]
 }
 
-fn cheapest_path(walls: &Set, start: Vec2, end: Vec2) -> Option<usize> {
+fn cheapest_path(
+    walls: &Set,
+    start: Vec2,
+    end: Vec2,
+    ignored_reindeers: &[Reindeer],
+) -> Option<Reindeer> {
     let mut queue = BinaryHeap::new();
     let mut visited = HashSet::new();
 
@@ -147,13 +160,22 @@ fn cheapest_path(walls: &Set, start: Vec2, end: Vec2) -> Option<usize> {
         cost: 0,
         position: start,
         orientation: Orientation::East,
+        breadcrumbs: HashSet::new(),
     });
 
     while let Some(reindeer) = queue.pop() {
         visited.insert(reindeer.key());
 
         if reindeer.position == end {
-            return Some(reindeer.cost);
+            let ignored = ignored_reindeers
+                .iter()
+                .any(|ignored| ignored.breadcrumbs == reindeer.breadcrumbs);
+
+            if ignored {
+                continue;
+            }
+
+            return Some(reindeer);
         }
 
         for next in reindeer_neighbours(&reindeer, walls) {
@@ -169,17 +191,34 @@ fn cheapest_path(walls: &Set, start: Vec2, end: Vec2) -> Option<usize> {
 fn part_one(file: &str) -> usize {
     let (walls, reindeer, goal) = parse_puzzle(file);
 
-    cheapest_path(&walls, reindeer, goal).expect("reindeer stuck")
+    cheapest_path(&walls, reindeer, goal, &[])
+        .expect("reindeer stuck")
+        .cost
 }
 
 fn part_two(file: &str) -> usize {
-    0
+    let (walls, start, goal) = parse_puzzle(file);
+
+    let reindeer = cheapest_path(&walls, start, goal, &[]).expect("reindeer stuck");
+
+    let mut reindeers = vec![reindeer.clone()];
+    let mut best_seats = reindeer.clone().breadcrumbs;
+
+    while let Some(next) = cheapest_path(&walls, start, goal, &reindeers) {
+        if next.cost > reindeer.cost {
+            break;
+        }
+
+        best_seats.extend(next.breadcrumbs.clone());
+        reindeers.push(next);
+    }
+
+    best_seats.len() + 1
 }
 
 fn main() {
     let input = include_str!("../resources/input");
 
-    // 91460 is too high
     println!("Part one answer: {:?}", part_one(input));
     println!("Part two answer: {:?}", part_two(input));
 }
@@ -196,7 +235,7 @@ mod tests {
 
     #[test]
     fn test_part_two() {
-        let input = include_str!("../resources/example");
-        assert_eq!(part_two(input), 0);
+        assert_eq!(part_two(include_str!("../resources/example")), 45);
+        assert_eq!(part_two(include_str!("../resources/second_example")), 64);
     }
 }
