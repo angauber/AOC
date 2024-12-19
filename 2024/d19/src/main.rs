@@ -5,14 +5,17 @@ type Set = HashSet<String>;
 fn parse_puzzle(puzzle: &str) -> (Set, Vec<String>) {
     let (towels, designs) = puzzle.split_once("\n\n").unwrap();
 
-    (towels.split(", ").map(|towel| towel.to_string()).collect(), designs.lines().map(|design| design.to_string()).collect())
+    (
+        towels.split(", ").map(|towel| towel.to_string()).collect(),
+        designs.lines().map(|design| design.to_string()).collect(),
+    )
 }
 
-fn is_valid_towel_design(towels: &Set, design: &str) -> bool {
+fn is_valid_towel_design(towels: &Set, design: &str, cache: &mut HashMap<String, bool>) -> bool {
     let usable_towels: Set = towels
         .clone()
         .into_iter()
-        .filter(|towel| design.contains(&towel.to_string()))
+        .filter(|towel| design.starts_with(&towel.to_string()))
         .collect();
 
     if design.is_empty() {
@@ -23,36 +26,28 @@ fn is_valid_towel_design(towels: &Set, design: &str) -> bool {
         return false;
     }
 
-    // for each usable towel
-        // remove the first occurence in the design
-        // 
+    if let Some(hit) = cache.get(design) {
+        return *hit;
+    }
 
-    println!("found {}/{} usable towels for design {}", usable_towels.len(), towels.len(), design);
+    for towel in usable_towels {
+        if is_valid_towel_design(towels, &design[towel.len()..], cache) {
+            cache.insert(design.to_string(), true);
+            return true;
+        }
+    }
 
+    cache.insert(design.to_string(), false);
     false
-    //
 }
 
 fn part_one(file: &str) -> usize {
     let (towels, designs) = parse_puzzle(file);
 
-//    println!("towels: {:?}", towels);
-//    println!("designs: {:?}", designs);
-
-    // answer < 400
-
-    let mut valid = 0;
-
-    for design in designs {
-        println!("testing design {}", design);
-        if is_valid_towel_design(&towels, &design) {
-            valid += 1;
-        }
-    }
-
-//    designs.into_iter().filter(|design| is_valid_towel_design(&towels, design, "")).count()
-
-    valid
+    designs
+        .into_iter()
+        .filter(|design| is_valid_towel_design(&towels, design, &mut HashMap::new()))
+        .count()
 }
 
 fn part_two(file: &str) -> usize {
