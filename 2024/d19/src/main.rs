@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, LinkedList};
+use std::collections::{HashMap, HashSet};
 
 type Set = HashSet<String>;
 
@@ -41,6 +41,36 @@ fn is_valid_towel_design(towels: &Set, design: &str, cache: &mut HashMap<String,
     false
 }
 
+fn design_arrangements(towels: &Set, design: &str, cache: &mut HashMap<String, usize>) -> usize {
+    let usable_towels: Set = towels
+        .clone()
+        .into_iter()
+        .filter(|towel| design.starts_with(&towel.to_string()))
+        .collect();
+
+    if design.is_empty() {
+        return 1;
+    }
+
+    if usable_towels.is_empty() {
+        return 0;
+    }
+
+    if let Some(hit) = cache.get(design) {
+        return *hit;
+    }
+
+    let mut arrangements = 0;
+
+    for towel in usable_towels {
+        let towel_arrangements = design_arrangements(towels, &design[towel.len()..], cache);
+        arrangements += towel_arrangements;
+    }
+
+    cache.insert(design.to_string(), arrangements);
+    arrangements
+}
+
 fn part_one(file: &str) -> usize {
     let (towels, designs) = parse_puzzle(file);
 
@@ -51,7 +81,14 @@ fn part_one(file: &str) -> usize {
 }
 
 fn part_two(file: &str) -> usize {
-    0
+    let (towels, designs) = parse_puzzle(file);
+
+    // answer > 187467625664685
+
+    designs
+        .into_iter()
+        .map(|design| design_arrangements(&towels, &design, &mut HashMap::new()))
+        .sum()
 }
 
 fn main() {
@@ -74,6 +111,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let input = include_str!("../resources/example");
-        assert_eq!(part_two(input), 0);
+        assert_eq!(part_two(input), 16);
     }
 }
