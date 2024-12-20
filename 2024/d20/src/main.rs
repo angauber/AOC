@@ -37,14 +37,13 @@ fn parse_puzzle(puzzle: &str) -> (Set, Vec2, Vec2, Vec2) {
         }
     }
 
-    let bx = *walls.iter().map(|(x,_)| x).max().unwrap();
-    let by = *walls.iter().map(|(_,y)| y).max().unwrap();
+    let bx = *walls.iter().map(|(x, _)| x).max().unwrap();
+    let by = *walls.iter().map(|(_, y)| y).max().unwrap();
 
     (walls, start.unwrap(), end.unwrap(), (bx, by))
 }
 
-
-#[derive(Eq, PartialEq, Clone, Debug)]
+#[derive(Eq, PartialEq, Clone, Debug, Hash)]
 struct Node {
     cost: usize,
     cheated: bool,
@@ -53,9 +52,7 @@ struct Node {
 
 impl Ord for Node {
     fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .cost
-            .cmp(&self.cost)
+        other.cost.cmp(&self.cost)
     }
 }
 
@@ -65,7 +62,7 @@ impl PartialOrd for Node {
     }
 }
 
-impl Node { 
+impl Node {
     pub fn position(&self) -> Vec2 {
         *self.breadcrumbs.last().expect("non empty breadcrumbs")
     }
@@ -75,6 +72,7 @@ impl Node {
             .into_iter()
             .map(|direction| add(self.position(), direction))
             .filter(|neighbour| !walls.contains(neighbour))
+            .filter(|neighbour| !self.breadcrumbs.contains(neighbour))
             .map(|neighbour| {
                 let mut breadcrumbs = self.breadcrumbs.clone();
 
@@ -84,7 +82,8 @@ impl Node {
                     cost: self.cost + 1,
                     cheated: self.cheated,
                     breadcrumbs,
-            }})
+                };
+            })
             .collect()
     }
 
@@ -104,7 +103,14 @@ impl Node {
                 let (bx, by) = bounds;
                 let (nnx, nny) = next_neighbour;
 
-                if !walls.contains(&neighbour) || walls.contains(&next_neighbour) || nnx < 0 || nny < 0 || nnx > bx || nny >= by {
+                if !walls.contains(&neighbour)
+                    || walls.contains(&next_neighbour)
+                    || self.breadcrumbs.contains(&next_neighbour)
+                    || nnx < 0
+                    || nny < 0
+                    || nnx > bx
+                    || nny >= by
+                {
                     return None;
                 }
 
@@ -113,7 +119,7 @@ impl Node {
                 breadcrumbs.push(neighbour);
                 breadcrumbs.push(next_neighbour);
 
-                return Some(Node {
+                Some(Node {
                     cost: self.cost + 2,
                     cheated: true,
                     breadcrumbs,
@@ -121,31 +127,33 @@ impl Node {
             })
             .collect();
 
-//        println!("There are {} direct neighbours and {} cheated neighbours at {:?}", neighbours.len(), cheats.len(), self.position());
-        
         neighbours.extend(cheats);
 
         neighbours
     }
 
+    fn distance_left(&self, from: Vec2) -> usize {
+        self.breadcrumbs
+            .iter()
+            .rev()
+            .enumerate()
+            .find_map(|(distance, pos)| (*pos == from).then_some(distance))
+            .expect("Position from is not on track")
+    }
 
     fn cheaper_than_or_equal(&self, other: &Node) -> bool {
         self.position() == other.position() && self.cost <= other.cost
     }
 }
 
-fn track_path(
-    walls: &Set,
-    start: Vec2,
-    end: Vec2,
-) -> Option<Node> {
+fn track_path(walls: &Set, start: Vec2, end: Vec2) -> Option<Node> {
     let mut queue = BinaryHeap::new();
     let mut visited = HashSet::new();
 
     queue.push(Node {
         cost: 0,
         cheated: false,
-        breadcrumbs: vec![start]
+        breadcrumbs: vec![start],
     });
 
     while let Some(node) = queue.pop() {
@@ -156,7 +164,11 @@ fn track_path(
         }
 
         for next in node.neighbours(walls) {
-            if !visited.contains(&next.position()) && !queue.iter().any(|queued_node| queued_node.cheaper_than_or_equal(&next)) {
+            if !visited.contains(&next.position())
+                && !queue
+                    .iter()
+                    .any(|queued_node| queued_node.cheaper_than_or_equal(&next))
+            {
                 queue.push(next);
             }
         }
@@ -165,48 +177,46 @@ fn track_path(
     None
 }
 
-fn cheated_path(walls: &Set, start: Vec2, end: Vec2, bounds: Vec2) -> Option<Node> {
-//    let track = track_path(walls, start, end).expect("track has no path");
-
+fn cheated_paths(walls: &Set, start: Vec2, end: Vec2, bounds: Vec2, threshold: usize) -> usize {
     let mut queue = BinaryHeap::new();
-    let mut visited = HashMap::new();
+    let mut visited = HashSet::new();
+    let mut paths = 0;
+
+    let track = track_path(walls, start, end).expect("no path found");
 
     queue.push(Node {
         cost: 0,
         cheated: false,
-        breadcrumbs: vec![start]
+        breadcrumbs: vec![start],
     });
 
-    while let Some(node) = queue.pop() {
-        visited.insert(node.position(), node.cost);
+    let maximum_path_cost = track.cost - threshold;
 
-        if node.position() == end {
-            // todo stops only once all cheats have been found, i.e. initial_cost - cost >
-            // threshold
-            return Some(node);
-        }
+    while let Some(node) = queue.pop() {
+        visited.insert(node.position());
 
         for next in node.cheated_neighbours(walls, bounds) {
-            queue.push(next);
+            if next.cheated {
+                if next.cost + track.distance_left(next.position()) <= maximum_path_cost {
+                    paths += 1;
+                }
+
+                continue;
+            }
+
+            if !visited.contains(&next.position()) && next.cost <= maximum_path_cost {
+                queue.push(next);
+            }
         }
     }
 
-    None
+    paths
 }
 
 fn part_one(file: &str, threshold: usize) -> usize {
     let (walls, start, end, bounds) = parse_puzzle(file);
 
-    let track = track_path(&walls, start, end)
-        .expect("no path found");
-
-    println!("initial track cost: {}", track.cost);
-
-    let best_cheat = cheated_path(&walls, start, end, bounds).unwrap();
-    println!("cheated track cost: {}", best_cheat.cost);
-
-   
-    0
+    cheated_paths(&walls, start, end, bounds, threshold)
 }
 
 fn main() {
