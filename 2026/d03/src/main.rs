@@ -1,10 +1,8 @@
 use itertools::Itertools;
-use std::cmp::min;
 use std::collections::HashSet;
 
-type Position = (usize, usize);
-type Size = usize;
-type Square = (Position, Size);
+type Position = (isize, isize);
+type Square = [Position; 4];
 
 fn trees(file: &str) -> HashSet<Position> {
     file.lines()
@@ -12,7 +10,7 @@ fn trees(file: &str) -> HashSet<Position> {
         .flat_map(|(row, line)| {
             line.char_indices()
                 .map(move |(col, character)| match character {
-                    '#' => Some((row, col)),
+                    '#' => Some((row as isize, col as isize)),
                     _ => None,
                 })
         })
@@ -20,63 +18,78 @@ fn trees(file: &str) -> HashSet<Position> {
         .collect()
 }
 
+fn project_edge_clockwise(origin: Position, edge: (isize, isize)) -> Square {
+    let corner_a = (origin.0, origin.1);
+    let corner_b = (corner_a.0 + edge.0, corner_a.1 + edge.1);
+    let corner_c = (corner_b.0 - edge.1, corner_b.1 + edge.0);
+    let corner_d = (corner_a.0 - edge.1, corner_a.1 + edge.0);
+
+    [corner_a, corner_b, corner_c, corner_d]
+}
+
+fn project_edge_counter_clockwise(origin: Position, edge: (isize, isize)) -> Square {
+    let corner_a = (origin.0, origin.1);
+    let corner_b = (corner_a.0 + edge.0, corner_a.1 + edge.1);
+    let corner_c = (corner_b.0 + edge.1, corner_b.1 - edge.0);
+    let corner_d = (corner_a.0 + edge.1, corner_a.1 - edge.0);
+
+    [corner_a, corner_b, corner_c, corner_d]
+}
+
 fn forest_squares_from(
     forest: &HashSet<Position>,
-    forest_size: usize,
     origin: Position,
+    include_angled: bool,
 ) -> Vec<Square> {
     let mut squares = vec![];
-    let max_size = min(forest_size - origin.0, forest_size - origin.1);
 
-    for size in 1..max_size {
-        let square = (origin, size);
+    let adjacent_corners = forest.iter().filter(|corner| **corner != origin);
 
-        if forest_contains_square(forest, square) {
-            squares.push(square);
+    for adjacent_corner in adjacent_corners {
+        let edge = (adjacent_corner.0 - origin.0, adjacent_corner.1 - origin.1);
+
+        let angled = edge.0 != 0 && edge.1 != 0;
+
+        if angled && !include_angled {
+            continue;
+        }
+
+        let projected_squares = [
+            project_edge_clockwise(origin, edge),
+            project_edge_counter_clockwise(origin, edge),
+        ];
+
+        for square in projected_squares {
+            if square.iter().all(|corner| forest.contains(corner)) {
+                squares.push(square);
+            }
         }
     }
 
     squares
 }
 
-fn forest_contains_square(forest: &HashSet<Position>, square: Square) -> bool {
-    let (origin, size) = square;
-    let top_left = origin;
-    let top_right = (origin.0, origin.1 + size);
-    let bottom_left = (origin.0 + size, origin.1);
-    let bottom_right = (origin.0 + size, origin.1 + size);
+fn forest_squares(file: &str, include_angled: bool) -> usize {
+    let forest = trees(file);
+    let forest_size = file.lines().count() as isize;
 
-    let corners = [top_left, top_right, bottom_left, bottom_right];
+    let grid_positions = (0..forest_size).cartesian_product(0..forest_size);
 
-    println!("square: {:?}, corners: {:?}", square, corners);
-
-    corners.iter().all(|corner| forest.contains(corner))
+    grid_positions
+        .map(|position| match forest.contains(&position) {
+            true => forest_squares_from(&forest, position, include_angled).len(),
+            false => 0,
+        })
+        .sum::<usize>()
+        / 8
 }
 
 fn part_one(file: &str) -> usize {
-    let forest_size = file.lines().count();
-    let forest = trees(file);
-
-    (0..forest_size)
-        .cartesian_product(0..forest_size)
-        .map(|position| match forest.contains(&position) {
-            true => forest_squares_from(&forest, forest_size, position).len(),
-            false => 0,
-        })
-        .sum()
+    forest_squares(file, false)
 }
 
 fn part_two(file: &str) -> usize {
-    let forest_size = file.lines().count();
-    let forest = trees(file);
-
-    (0..forest_size)
-        .cartesian_product(0..forest_size)
-        .map(|position| match forest.contains(&position) {
-            true => forest_squares_from(&forest, forest_size, position).len(),
-            false => 0,
-        })
-        .sum()
+    forest_squares(file, true)
 }
 
 fn main() {
